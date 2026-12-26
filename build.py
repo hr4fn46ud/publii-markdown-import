@@ -77,7 +77,7 @@ def compile_locales(check_only=False):
 
 
 def check_versions(root=None):
-    """Ensure plugin.json, ui.js and index.html all carry the same version stamp."""
+    """Ensure plugin.json, ui.js, index.html, package.json and README.MD all carry the same version stamp."""
     root = root or ROOT
     manifest = root / "markdown-importer" / "plugin.json"
     version = json.loads(manifest.read_text(encoding="utf-8"))["version"]
@@ -95,6 +95,13 @@ def check_versions(root=None):
     if html_match.group(1) != version:
         raise ValueError(f"markdown-importer/options/index.html footer version {html_match.group(1)!r} "
                          f"does not match plugin.json version {version!r}")
+    package = json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
+    if package != version:
+        raise ValueError(f"package.json version {package!r} does not match plugin.json version {version!r}")
+    readme = (root / "README.MD").read_text(encoding="utf-8")
+    stale = set(re.findall(r"Markdown-Importer-(\d+\.\d+\.\d+)", readme)) - {version}
+    if stale:
+        raise ValueError(f"README.MD names outdated packages: {', '.join(sorted(stale))}")
     print(f"Version consistency OK: {version}")
     return version
 
@@ -128,7 +135,9 @@ def main():
         if not p.is_file():
             continue
         parts = p.relative_to(ROOT).parts
-        if any(s in ("dist", "node_modules", ".git", "__pycache__") for s in parts) or p.name == ".DS_Store":
+        # Hidden files may be local settings or secrets; only the tracked ones belong in the archive.
+        hidden = any(s.startswith(".") and s not in (".github", ".gitignore") for s in parts)
+        if hidden or any(s in ("dist", "node_modules", "__pycache__") for s in parts):
             continue
         entries.append((p, "Markdown-Importer-Source/" + p.relative_to(ROOT).as_posix()))
     pack(source, entries)

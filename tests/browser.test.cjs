@@ -65,6 +65,26 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         await page.evaluate(() => setTestLocale('fr_FR'));
         await frame.locator('#import').filter({ hasText: 'Import as drafts' }).waitFor();
         assert.equal(await frame.locator('html').getAttribute('lang'), 'en');
+        // Simulate a dropped folder: hidden items ignored, equal index.md files kept apart.
+        const drop = (names, broken) => frame.locator('#drop').evaluate((el, { names, broken }) => {
+            const file = name => ({ isFile: true, name: name.split('/').pop(), fullPath: '/' + name,
+                file: ok => ok(new File(['Text'], name.split('/').pop(), { lastModified: 1 })) });
+            let batches = [names.map(file), []];
+            const root = { isDirectory: true, name: 'vault', fullPath: '/vault', createReader: () => ({
+                readEntries: (ok, fail) => (broken ? fail(new Error('Unreadable folder')) : ok(batches.shift())) }) };
+            const event = new Event('drop', { bubbles: true, cancelable: true });
+            Object.defineProperty(event, 'dataTransfer', { value: { items: [{ webkitGetAsEntry: () => root }], files: [] } });
+            el.dispatchEvent(event);
+        }, { names, broken });
+        await frame.locator('#clear').click();
+        await drop(['vault/one/index.md', 'vault/two/index.md', 'vault/.hidden.md', 'vault/image.png']);
+        await frame.locator('#count').filter({ hasText: 'Files: 2' }).waitFor();
+        assert.deepEqual(await frame.locator('.entry-title').allTextContents(), ['one', 'two']);
+        await frame.locator('#clear').click();
+        await drop(Array.from({ length: 501 }, (_, i) => 'vault/' + i + '.md'));
+        await frame.locator('#message.error').filter({ hasText: 'Maximum 500 files' }).waitFor();
+        await drop([], true);
+        await frame.locator('#message.error').filter({ hasText: 'Unreadable folder' }).waitFor();
         const evidence = path.join(__dirname, '../verification');
         fs.mkdirSync(evidence, { recursive: true });
         await frame.locator('#clear').click();

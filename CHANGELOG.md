@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.1 — 2026-12-26
+
+- Send tags that share a Publii slug (such as IT and it, or C and C++) only once. Previously Publii rejected the post, leaving an incomplete draft and stopping the import.
+- Leave theme-specific post options on "use global configuration" instead of fixing the current global values on every imported post.
+- Skip only the affected file when no URL slug can be created, after trying the filename; the rest of the batch continues.
+- Accept Jekyll and Hugo timestamps such as 2026-10-25 10:00:00 +0100, and treat empty dates as absent.
+- Keep a trailing hash in headings such as "# Learning C#", and parse headings with long whitespace runs without freezing.
+- Treat an opening horizontal rule followed by a blank line as content instead of unclosed front matter.
+- Keep files with identical names from different dropped folders, show their relative paths, and use the folder name for index.md files without a title.
+- Report dropped folders that exceed 500 files or cannot be read instead of truncating or ignoring them; skip hidden files and folders.
+- Stop reporting mailto and tel links as local paths.
+- Update js-yaml from 4.1.1 to 4.3.3.
+- Check the versions in package.json and README.MD during the build, and keep hidden local files out of the source archive.
+
 ## 1.2.0 — 2026-11-21
 
 - Search dropped folders recursively and import the Markdown files inside them; non-Markdown files inside folders are ignored.

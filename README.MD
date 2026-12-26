@@ -11,13 +11,13 @@ The plugin is called **Markdown Importer**. This repository is named **publii-ma
 
 ## Download
 
-Download **[Markdown-Importer-1.2.0.zip](https://github.com/hr4fn46ud/publii-markdown-import/releases/latest/download/Markdown-Importer-1.2.0.zip)** from the [latest release](https://github.com/hr4fn46ud/publii-markdown-import/releases/latest).
+Download **[Markdown-Importer-1.2.1.zip](https://github.com/hr4fn46ud/publii-markdown-import/releases/latest/download/Markdown-Importer-1.2.1.zip)** from the [latest release](https://github.com/hr4fn46ud/publii-markdown-import/releases/latest).
 
 Use the plugin ZIP for installation. The source archive and GitHub's automatically generated source downloads are not plugin installation packages.
 
 ## Screenshots
 
-The English interface is shown below. The plugin automatically follows Publii's interface language. These current previews were captured by the browser test of version 1.1.0 using a simulated Publii connection; apart from the footer version, the interface is identical to 1.2.0.
+The English interface is shown below. The plugin automatically follows Publii's interface language. These current previews were captured by the browser test of version 1.1.0 using a simulated Publii connection; apart from the footer version, the interface is identical to 1.2.1.
 
 ![English Markdown Importer interface](https://raw.githubusercontent.com/hr4fn46ud/publii-markdown-import/main/verification/markdown-importer-preview.png)
 
@@ -50,7 +50,7 @@ The [submission materials](https://github.com/hr4fn46ud/publii-markdown-import/t
 ## Installation
 
 1. Open Publii's application menu, then select **Plugins → Install Plugin**.
-2. Select **Markdown-Importer-1.2.0.zip** without extracting it.
+2. Select **Markdown-Importer-1.2.1.zip** without extracting it.
 3. Open the target website.
 4. Find **Markdown Importer** under **Tools & Plugins**, enable it, and open its settings.
 5. Select one or more Markdown files, or drag them into the file selection area.
@@ -96,14 +96,14 @@ Front matter must appear at the beginning of the file, start with a line contain
 
 | Field | Imported value |
 | --- | --- |
-| title | Post title. Falls back to an opening ATX or Setext level-one heading, then the filename. |
+| title | Post title. Falls back to an opening ATX or Setext level-one heading, then the filename. For index.md inside a dropped folder, the folder name is used. |
 | slug | Requested URL slug, normalized by Publii. Falls back to the title. |
-| date | ISO calendar date or ISO timestamp. |
+| date | ISO calendar date or ISO timestamp. The variants 2026-10-25 10:00:00 +0100 (Jekyll, Hugo) are accepted too. |
 | published | Alternative date field when date is absent. Boolean values are not treated as dates. |
 | description | Post meta description. |
 | excerpt | Alternative description when description is absent. |
 | tags | YAML list or comma-separated string of tag names. |
-| categories | Additional tags, merged with tags and deduplicated. |
+| categories | Additional tags, merged with tags. Names that Publii maps to the same tag slug are sent once. |
 
 ~~~markdown
 ---
@@ -150,7 +150,7 @@ The repository includes [sample files](https://github.com/hr4fn46ud/publii-markd
 - External image URLs remain unchanged.
 - Links to other imported .md files are not rewritten to Publii URLs.
 - Posts are supported; hierarchical pages are not.
-- No ZIP import. Files inside dropped folders are imported recursively; non-Markdown files inside folders are ignored.
+- No ZIP import. Files inside dropped folders are imported recursively; non-Markdown files and hidden items (names starting with a dot) inside folders are ignored.
 - Front-matter author values are replaced by the author selected in the importer.
 - Front-matter status and draft values do not control publication. Every imported post is a draft.
 - Template, layout, custom fields, and featured-image metadata are not imported.
@@ -182,7 +182,7 @@ Public references:
 - Playwright with Chromium for optional browser tests.
 - An installed copy of Publii for optional native integration tests.
 
-All plugin runtime files are bundled, including **js-yaml 4.1.1**. No package installation is needed to run the core tests or build the archives.
+All plugin runtime files are bundled, including **js-yaml 4.3.3**. No package installation is needed to run the core tests or build the archives.
 
 ### Core tests
 
@@ -209,8 +209,8 @@ The build creates:
 
 ~~~text
 dist/
-  Markdown-Importer-1.2.0.zip
-  Markdown-Importer-1.2.0-Source.zip
+  Markdown-Importer-1.2.1.zip
+  Markdown-Importer-1.2.1-Source.zip
   SHA256SUMS.txt
 ~~~
 
@@ -245,9 +245,9 @@ The test uses Publii's actual ZIP extractor, plugin loader, post class, and nati
 
 ### Verification status
 
-- 37 JavaScript tests and 11 build-validation tests passed for version 1.2.0.
-- Browser interface tests passed for versions 1.1.0 and 1.2.0, including English/German selection, live switching, and fallback; version 1.2.0 runs them in GitHub Actions on every push.
-- Native backend and plugin package checks passed for version 1.1.0 against Publii 0.48.1; the unchanged import path carries over to 1.2.0.
+- 46 JavaScript tests and 13 build-validation tests passed for version 1.2.1.
+- Browser interface tests passed for versions 1.1.0 through 1.2.1, including English/German selection, live switching, and fallback; GitHub Actions runs them on every push.
+- Native backend and plugin package checks passed for version 1.1.0 against Publii 0.48.1; they have not been repeated inside the application for 1.2.1. The 1.2.1 import path was checked on Linux against the post class from the Publii 0.48.4 source with Node's built-in SQLite instead of Publii's native library.
 - Author-supplied screenshots show version 1.0.0 installed and running in Publii, a completed import of 20 drafts with zero skipped files, and the resulting 20 drafts in Publii's post list. This provides application-level evidence for the manual import workflow; the images do not inspect every post's content or subsequent editor save operations.
 - Windows and Linux have not been independently tested.
 

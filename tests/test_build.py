@@ -73,8 +73,21 @@ class VersionConsistencyTests(unittest.TestCase):
         (plugin / "options" / "index.html").write_text(
             "<footer>Markdown Importer 9.9.9 · for Publii</footer>", encoding="utf-8")
 
+        (self.root / "package.json").write_text('{"version": "9.9.9"}', encoding="utf-8")
+        (self.root / "README.MD").write_text("Markdown-Importer-9.9.9.zip", encoding="utf-8")
+
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_package_version_drift_is_rejected(self):
+        (self.root / "package.json").write_text('{"version": "1.2.3"}', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "package.json version"):
+            build.check_versions(self.root)
+
+    def test_outdated_readme_download_is_rejected(self):
+        (self.root / "README.MD").write_text("Markdown-Importer-1.2.3.zip", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "outdated packages"):
+            build.check_versions(self.root)
 
     def stamp(self, filename, text):
         (self.root / "markdown-importer" / "options" / filename).write_text(text, encoding="utf-8")

@@ -4,7 +4,7 @@
     const core = MarkdownImporterCore;
     const i18n = MarkdownImporterI18n;
     const { LocalizedError } = i18n;
-    const VERSION = '1.2.0';
+    const VERSION = '1.2.1';
     const $ = id => document.getElementById(id);
     let vm;
     try { vm = window.parent.document.querySelector('#app')?.__vue__; } catch (_) { /* Use English without host access. */ }
@@ -103,17 +103,22 @@
         const entries = items
             .map(item => (typeof item.webkitGetAsEntry === 'function' ? item.webkitGetAsEntry() : null))
             .filter(entry => entry != null);
-        if (!entries.length) return Array.from(dataTransfer.files);
+        if (!entries.length) return Array.from(dataTransfer.files, file => ({ file, path: file.name }));
         const files = [];
         const readEntry = entry => new Promise((resolve, reject) => entry.file(resolve, reject));
         const readBatch = reader => new Promise((resolve, reject) => reader.readEntries(resolve, reject));
         const walk = async (entry, depth, insideDirectory) => {
-            if (files.length >= core.MAX_FILES || depth > 16) return;
+            // Collect one file beyond the limit so addFiles reports it instead of silently truncating.
+            if (files.length > core.MAX_FILES || depth > 16) return;
+            // Skip hidden items such as .git, .obsidian, .trash and AppleDouble files inside folders.
+            if (insideDirectory && entry.name.startsWith('.')) return;
             if (entry.isFile) {
                 try {
                     const file = await readEntry(entry);
                     // Inside directories, keep only Markdown files so unrelated content is ignored.
-                    if (!insideDirectory || /\.(md|markdown|mdown)$/i.test(file.name)) files.push(file);
+                    if (!insideDirectory || /\.(md|markdown|mdown)$/i.test(file.name)) {
+                        files.push({ file, path: entry.fullPath.replace(/^\//, '') });
+                    }
                 } catch (_) { /* Skip unreadable entries. */ }
             } else if (entry.isDirectory) {
                 const reader = entry.createReader();
@@ -121,7 +126,7 @@
                     const batch = await readBatch(reader);
                     if (!batch.length) break;
                     for (const child of batch) await walk(child, depth + 1, true);
-                    if (files.length >= core.MAX_FILES) break;
+                    if (files.length > core.MAX_FILES) break;
                 }
             }
         };
@@ -133,11 +138,11 @@
         if (busy) return;
         busy = true; updateButtons();
         try {
-            const list = Array.from(files);
+            const list = Array.from(files, item => (item.file ? item : { file: item, path: item.name }));
             if (list.length + rows.length > core.MAX_FILES) throw new LocalizedError('error.tooManyFiles');
-            for (const file of list) {
-                if (rows.some(r => r.filename === file.name && r.size === file.size && r.modified === file.lastModified)) continue;
-                const row = { filename: file.name, size: file.size, modified: file.lastModified, selected: true };
+            for (const { file, path } of list) {
+                if (rows.some(r => r.filename === path && r.size === file.size && r.modified === file.lastModified)) continue;
+                const row = { filename: path, size: file.size, modified: file.lastModified, selected: true };
                 try {
                     if (file.size > core.MAX_BYTES) throw new LocalizedError('error.fileTooLarge');
                     if (!/\.(md|markdown|mdown)$/i.test(file.name)) throw new LocalizedError('error.notMarkdown');
@@ -145,7 +150,7 @@
                     const bytes = await file.arrayBuffer();
                     try { row.raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
                     catch (_) { throw new LocalizedError('error.invalidEncoding'); }
-                    row.entry = core.parse(row.raw, file.name, { stripHeading: $('strip').checked });
+                    row.entry = core.parse(row.raw, path, { stripHeading: $('strip').checked });
                 } catch (e) { row.error = e; row.selected = false; }
                 rows.push(row);
             }
@@ -159,7 +164,15 @@
     });
     for (const type of ['dragleave', 'drop']) $('drop').addEventListener(type, async e => {
         e.preventDefault(); $('drop').classList.remove('over');
-        if (type === 'drop' && !busy) addFiles(await collectDroppedFiles(e.dataTransfer));
+        if (type !== 'drop' || busy) return;
+        // Block an import from starting while folders are still being read.
+        busy = true; updateButtons();
+        let files = [], failure;
+        try { files = await collectDroppedFiles(e.dataTransfer); }
+        catch (error) { failure = error; }
+        busy = false;
+        await addFiles(files);
+        if (failure) message('ui.importFailed', { imported: 0, error: failure }, true);
     });
     // Prevent Electron from navigating to a dropped document outside the drop area.
     window.addEventListener('dragover', e => e.preventDefault());
